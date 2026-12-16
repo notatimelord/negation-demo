@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Negation in query answering: try it</title>
+<style>
+  :root{--ink:#1f2328;--mut:#667085;--line:#e4e7ec;--bg:#f6f7f9;--ok:#1a7f37;--okbg:#e6f4ea;--bad:#b42318;--badbg:#fdeceb;--no:#8a6100;--nobg:#fdf3d8;--acc:#2f5bd3}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 system-ui,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
+  header{padding:18px 24px 0}
+  h1{font-size:19px;margin:0}
+  header p{margin:4px 0 0;color:var(--mut)}
+  main{padding:16px 24px 48px;display:grid;gap:16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px}
+  .tabs{display:flex;gap:6px}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 12px;color:var(--ink)}
+  button:hover{border-color:#b9c0cc}
+  button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;padding:8px 20px}
+  button:disabled{opacity:.5;cursor:wait}
+  input,select,textarea{font:inherit;border:1px solid #cdd3dc;border-radius:7px;padding:6px 8px;background:#fff;color:var(--ink)}
+  textarea{width:100%;height:230px;font:13px/1.45 ui-monospace,Consolas,monospace;resize:vertical}
+  .atom{display:grid;grid-template-columns:70px minmax(180px,1fr) minmax(220px,1.3fr) 34px;gap:8px;align-items:center;margin-top:8px}
+  .atom b{text-align:right;font-size:12px;letter-spacing:.04em}
+  .atom .not{color:var(--bad)}
+  .ac{position:relative}
+  .ac input{width:100%}
+  .ac ul{position:absolute;z-index:5;left:0;right:0;margin:2px 0 0;padding:4px;list-style:none;background:#fff;border:1px solid #cdd3dc;border-radius:8px;max-height:240px;overflow:auto;box-shadow:0 6px 18px #0001}
+  .ac li{padding:4px 6px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}
+  .ac li:hover{background:var(--bg)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+  .muted{color:var(--mut);font-size:12.5px}
+  .err{color:var(--bad);margin-top:10px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+  th{font-size:12px;font-weight:600}
+  th small{display:block;font-weight:400;color:var(--mut)}
+  td:first-child,th:first-child{text-align:left}
+  th.ours,td.ours{background:#eef3ff}
+  .tag{display:inline-block;font-size:11px;border-radius:5px;padding:1px 6px;margin:2px 3px 0 0;background:var(--bg);color:var(--mut)}
+  .tag.stored{background:#e8eefc;color:#27489f}
+  .tag.hidden{background:#f3eafd;color:#6b35b0}
+  .sec td{background:var(--bg);font-weight:600;font-size:12px}
+  .rk{display:inline-block;min-width:42px;border-radius:6px;padding:2px 6px;font-variant-numeric:tabular-nums}
+  .g{background:var(--okbg);color:var(--ok)} .r{background:var(--badbg);color:var(--bad)} .n{background:var(--bg);color:var(--mut)} .y{background:var(--nobg);color:var(--no)}
+  .methods{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+  .m{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fff}
+  .m.ours{border-color:var(--acc);background:#fbfcff}
+  .m h3{margin:0;font-size:13.5px}
+  .m p{margin:2px 0 8px;font-size:12px;color:var(--mut);min-height:36px}
+  .m ol{margin:0;padding:0;list-style:none;display:grid;gap:3px}
+  .m li{display:flex;gap:6px;align-items:baseline;border-radius:6px;padding:3px 6px;font-size:12.5px}
+  .m li span:nth-child(2){flex:1;overflow-wrap:anywhere}
+  .m li code{font-size:11.5px}
+  h2{font-size:14px;margin:0 0 10px}
+  .scroll{overflow-x:auto}
+  [hidden]{display:none !important}
+  .story,#s-body{display:grid;gap:16px}
+  .question{font-size:16px;margin:14px 0 0}
+  .question b.not{color:var(--bad)}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+  .duel>div{border:1px solid var(--line);border-radius:9px;padding:12px}
+  .duel h4{margin:0 0 6px;font-size:14px;overflow-wrap:anywhere}
+  .duel .big{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums}
+  .verdict{border-radius:9px;padding:10px 14px;font-weight:600}
+  #s-why{margin:10px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <p style="margin:0 0 8px"><a href="/">&larr; back to the simple version</a></p>
+  <h1>Negation in query answering: try it</h1>
+  <p>Ask “things that are A but not B” over an incomplete knowledge graph and compare what each method answers.</p>
+</header>
+<main>
+  <div class="tabs">
+    <button id="tab-story" class="on">Does it fail? Do our fixes help?</button>
+    <button id="tab-nell">All methods (NELL995)</button>
+    <button id="tab-custom">My own knowledge graph</button>
+  </div>
+
+  <div id="pane-story" class="story">
+    <section class="card">
+      <h2>Pick a question</h2>
+      <div class="chips" id="s-examples"></div>
+      <p class="question" id="s-question">loading…</p>
+      <div class="err" id="s-err"></div>
+    </section>
+    <div id="s-body" hidden>
+      <section class="card">
+        <h2>1. Does negation fail?</h2>
+        <div class="row" style="margin-top:0">
+          <label>Should be left out: <select id="s-x"></select></label>
+          <label>Should be returned: <select id="s-y"></select></label>
+        </div>
+        <div class="duel" id="s-duel"></div>
+        <div id="s-verdict"></div>
+        <p id="s-why"></p>
+      </section>
+      <section class="card">
+        <h2>2. Do our suggestions help?</h2>
+        <div class="row" style="margin-top:0">
+          <label>Negation strength λ: <input id="s-lam" type="range" min="0" max="3" step="0.05" value="1"></label><b id="s-lam-val">10</b>
+          <label>Facts a person checks: <input id="s-k" type="number" min="0" max="1000" value="3" style="width:70px"></label>
+        </div>
+        <div class="scroll"><table id="s-table"></table></div>
+        <p class="muted" id="s-checked"></p>
+        <p class="muted">A pair = one entity that is excluded only by a hidden fact + one true answer. It is right if the true answer scores higher.
+          All fixes start from the same model and scores (G8). The verification row simulates the person with the hidden test facts.</p>
+      </section>
+    </div>
+    <section class="card">
+      <h2>3. One query can be lucky. The same thing on all 4,000 test queries</h2>
+      <div class="scroll"><table>
+        <tr><th>pairs answered correctly</th><th>No fix</th><th>Sugeno λ=100</th><th>ECN λ=100</th></tr>
+        <tr><td>where SPARQL is wrong (P2a)</td><td>2.9%</td><td>24.5%</td><td><b>45.1%</b></td></tr>
+        <tr><td>where SPARQL is right (P2b)</td><td><b>99.7%</b></td><td>96.9%</td><td>67.7%</td></tr>
+        <tr><td>hidden exclusions, right on the query and on its positive twin (PNA)</td><td>56.8%</td><td>61.6%</td><td><b>64.8%</b></td></tr>
+      </table></div>
+      <p class="muted">Saved results, averaged per query (kg_neg/final_results.md and kg_neg/ecn_posthoc.md), not computed live. ECN is post hoc. The verification step has not been evaluated on the full test set.</p>
+    </section>
+  </div>
+
+  <section class="card" id="pane-nell" hidden>
+    <h2>1. Pick an example or build a query</h2>
+    <div class="chips" id="examples"></div>
+    <div id="atoms"></div>
+    <div class="row">
+      <button id="add-atom">+ second condition</button>
+      <label hidden><input type="checkbox" id="uq"> UltraQuery is not included in this repository</label>
+    </div>
+    <p class="muted">The methods see train + validation facts (“stored”). Facts that exist only in the test split are “hidden”: true, but they have to be inferred.</p>
+  </section>
+
+  <section class="card" id="pane-custom" hidden>
+    <h2>1. Write a knowledge graph</h2>
+    <div class="chips" id="presets"></div>
+    <p class="muted">One fact per line: <code>subject relation object</code>, no spaces inside names.
+      Start a line with <code>?</code> for a fact that is <b>true but not stored</b>, or <code>~</code> for a fact that is <b>false</b>.
+      A number at the end is how much the link predictor believes it (0 to 1).</p>
+    <textarea id="graph" spellcheck="false"></textarea>
+    <div id="catoms"></div>
+    <div class="row">
+      <button id="add-catom">+ second condition</button>
+      <label>Scores for facts that are not stored:
+        <select id="mode">
+          <option value="manual">use the numbers I wrote</option>
+          <option value="train">train a small ComplEx on my stored facts</option>
+        </select></label>
+      <label id="default-wrap">score when I wrote no number: <input id="default" type="number" value="0.01" min="0" max="1" step="0.01" style="width:80px"></label>
+    </div>
+    <p class="muted" id="train-note" hidden>A model trained on a handful of facts guesses badly. Your numbers are ignored in this mode. It uses sigmoid scores, without CAL-RN.</p>
+  </section>
+
+  <section class="card" id="ask-card" hidden>
+    <div class="row" style="margin-top:0">
+      <label>Negation strength λ for Sugeno and ECN:
+        <input id="lam" type="range" min="0" max="3" step="0.05" value="1"></label>
+      <b id="lam-val">10</b>
+      <button class="go" id="run">Ask</button>
+      <span class="muted" id="status"></span>
+    </div>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section class="card" id="matrix-card" hidden>
+    <h2>2. Where does each method put the entities that matter?</h2>
+    <p class="muted" id="summary"></p>
+    <div class="scroll"><table id="matrix"></table></div>
+    <p class="muted">Cells are ranks (1 = first answer). A true answer should be near the top, an excluded entity far down. Hover a cell to see a (positive score), b (negated score) and the final score.
+      Ranks are over all entities, without any filtering.</p>
+  </section>
+
+  <section class="card" id="lists-card" hidden>
+    <h2>3. Top 10 answers of each method</h2>
+    <p class="muted"><span class="rk g">correct</span> <span class="rk r">should be excluded</span> <span class="rk y">not known to satisfy the positive condition</span>
+      &nbsp;Correct means correct on the full graph, including the hidden facts.</p>
+    <div class="methods" id="lists"></div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+let tab = "nell", last = null;
+const lam = () => +(10 ** $("#lam").value).toPrecision(2);
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || r.statusText);
+  return d;
+}
+
+// ---------- NELL query builder
+let atoms = [], neg = null;
+function blank() { return {e: null, ename: "", r: null, rname: ""}; }
+
+function atomRow(at, label, isNeg, onRemove) {
+  const inp = el("input", {value: at.ename, placeholder: "search an entity, e.g. boots"});
+  const ul = el("ul", {hidden: true});
+  const sel = el("select");
+  const fillRels = async () => {
+    sel.replaceChildren(el("option", {value: "", textContent: "choose a relation"}));
+    if (at.e === null) return;
+    const rels = await api("/api/relations?e=" + at.e);
+    if (at.r !== null && !rels.some(x => x.id === at.r)) rels.push({id: at.r, name: at.rname, n: 0});
+    for (const x of rels) sel.append(el("option", {value: x.id, textContent: `${x.name}  →  ?x   (${x.n} stored)`, selected: x.id === at.r}));
+  };
+  let t;
+  inp.oninput = () => {
+    at.e = at.r = null; fillRels();
+    clearTimeout(t);
+    t = setTimeout(async () => {
+      if (inp.value.length < 2) { ul.hidden = true; return; }
+      const hits = await api("/api/entities?q=" + encodeURIComponent(inp.value));
+      ul.replaceChildren(...hits.map(h => el("li", {textContent: h.name, onmousedown: () => {
+        at.e = h.id; at.ename = inp.value = h.name; ul.hidden = true; fillRels();
+      }})));
+      ul.hidden = !hits.length;
+    }, 180);
+  };
+  inp.onblur = () => setTimeout(() => ul.hidden = true, 150);
+  sel.onchange = () => { at.r = sel.value === "" ? null : +sel.value; at.rname = sel.selectedOptions[0].textContent; };
+  fillRels();
+  const rm = onRemove ? el("button", {textContent: "×", title: "remove", onclick: onRemove}) : el("span");
+  return el("div", {className: "atom"}, el("b", {textContent: label, className: isNeg ? "not" : ""}), el("div", {className: "ac"}, inp, ul), sel, rm);
+}
+
+function drawAtoms() {
+  $("#atoms").replaceChildren(
+    ...atoms.map((a, i) => atomRow(a, i ? "AND" : "FIND ?x", false, i ? () => { atoms.splice(i, 1); drawAtoms(); } : null)),
+    atomRow(neg, "BUT NOT", true, null));
+  $("#add-atom").hidden = atoms.length > 1;
+}
+$("#add-atom").onclick = () => { atoms.push(blank()); drawAtoms(); };
+
+function loadExample(q) {
+  atoms = q.pos.map(x => ({...x})); neg = {...q.neg}; drawAtoms(); run();
+}
+
+// ---------- custom graph
+const PRESETS = [
+  {title: "Germany's neighbours not in the EU", pos: [{entity: "Germany", relation: "borders", dir: "out"}], neg: {entity: "EU", relation: "memberOf", dir: "in"}, graph:
+`# stored facts
+Germany borders France
+Germany borders Austria
+Austria memberOf EU
+Italy memberOf EU
+Spain memberOf EU
+
+# true but NOT stored (the number = what the link predictor believes)
+? Germany borders Switzerland 0.350
+? France memberOf EU 0.172
+
+# false, with the link predictor's belief
+~ Switzerland memberOf EU 0.005`},
+  {title: "Drugs for migraine that are safe with warfarin", pos: [{entity: "migraine", relation: "treats", dir: "in"}], neg: {entity: "warfarin", relation: "interactsWith", dir: "in"}, graph:
+`aspirin treats migraine
+ibuprofen treats migraine
+paracetamol treats migraine
+ibuprofen interactsWith warfarin
+? aspirin interactsWith warfarin 0.20
+? sumatriptan treats migraine 0.45
+~ sumatriptan interactsWith warfarin 0.03
+~ paracetamol interactsWith warfarin 0.10`},
+  {title: "Suppliers of batteries that are not sanctioned", pos: [{entity: "batteries", relation: "supplies", dir: "in"}], neg: {entity: "sanctionList", relation: "listedOn", dir: "in"}, graph:
+`AcmeCorp supplies batteries
+VoltaLtd supplies batteries
+IonWorks supplies batteries
+VoltaLtd listedOn sanctionList
+? IonWorks listedOn sanctionList 0.30
+? CellTech supplies batteries 0.60
+~ AcmeCorp listedOn sanctionList 0.04
+~ CellTech listedOn sanctionList 0.02`}];
+
+let catoms = [], cneg = null;
+function catomRow(at, label, isNeg, onRemove) {
+  const mk = () => at.dir === "out" ? "entity relation ?x" : "?x relation entity";
+  const e = el("input", {value: at.entity, placeholder: "entity"});
+  const r = el("input", {value: at.relation, placeholder: "relation"});
+  e.oninput = () => at.entity = e.value.trim();
+  r.oninput = () => at.relation = r.value.trim();
+  const d = el("select", {},
+    el("option", {value: "out", textContent: "entity  relation  ?x"}),
+    el("option", {value: "in", textContent: "?x  relation  entity"}));
+  d.value = at.dir; d.onchange = () => at.dir = d.value;
+  const rm = onRemove ? el("button", {textContent: "×", title: "remove", onclick: onRemove}) : el("span");
+  const fields = el("div", {}, r, " ", e);
+  fields.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px";
+  r.style.minWidth = e.style.minWidth = "0";
+  return el("div", {className: "atom"}, el("b", {textContent: label, className: isNeg ? "not" : ""}), d, fields, rm);
+}
+function drawCatoms() {
+  $("#catoms").replaceChildren(
+    ...catoms.map((a, i) => catomRow(a, i ? "AND" : "FIND ?x", false, i ? () => { catoms.splice(i, 1); drawCatoms(); } : null)),
+    catomRow(cneg, "BUT NOT", true, null));
+  $("#add-catom").hidden = catoms.length > 1;
+}
+$("#add-catom").onclick = () => { catoms.push({entity: "", relation: "", dir: "out"}); drawCatoms(); };
+function loadPreset(p) {
+  $("#graph").value = p.graph; catoms = p.pos.map(x => ({...x})); cneg = {...p.neg}; drawCatoms();
+  if (tab === "custom") run();
+}
+$("#presets").append(...PRESETS.map(p => el("button", {textContent: p.title, onclick: () => loadPreset(p)})));
+$("#mode").onchange = () => {
+  const t = $("#mode").value === "train";
+  $("#train-note").hidden = !t; $("#default-wrap").hidden = t;
+};
+
+// ---------- tabs
+function setTab(t) {
+  tab = t; last = null;
+  for (const k of ["story", "nell", "custom"]) { $("#tab-" + k).classList.toggle("on", k === t); $("#pane-" + k).hidden = k !== t; }
+  $("#ask-card").hidden = t === "story";
+  $("#matrix-card").hidden = $("#lists-card").hidden = true; $("#err").textContent = "";
+}
+for (const k of ["story", "nell", "custom"]) $("#tab-" + k).onclick = () => setTab(k);
+
+// ---------- story tab
+let sq = null, sd = null, sseq = 0;
+const sLam = () => +(10 ** $("#s-lam").value).toPrecision(2);
+async function storyLoad(q, keepPair = false) {
+  const me = ++sseq, old = keepPair && sd ? [$("#s-x").value, $("#s-y").value] : null;
+  sq = q; $("#s-err").textContent = "";
+  const p = a => `${a.ename} — ${a.rname} → ?x`;
+  $("#s-question").replaceChildren("Find every ?x with  ", q.pos.map(p).join("  and  "), "   but ", el("b", {className: "not", textContent: "not"}), "  " + p(q.neg));
+  try {
+    const d = await api("/api/explain", {pos: q.pos.map(a => [a.e, a.r]), neg: [q.neg.e, q.neg.r], lam: sLam(), k: +$("#s-k").value || 0});
+    if (me !== sseq) return;
+    sd = d;
+    $("#s-body").hidden = !d.default;
+    if (!d.default) { $("#s-err").textContent = "This query has no entity that is excluded only by a hidden fact (or no true answer), so there is nothing to test. Pick another one."; return; }
+    const opt = e => el("option", {value: e.id, textContent: `${e.name}  (condition ${e.stored ? "stored" : "hidden"})`});
+    $("#s-x").replaceChildren(...d.excluded.map(opt)); $("#s-y").replaceChildren(...d.answers.map(opt));
+    [$("#s-x").value, $("#s-y").value] = old || d.default;
+    storyRender();
+  } catch (ex) { if (me === sseq) { $("#s-err").textContent = ex.message; $("#s-body").hidden = true; } }
+}
+function storyRender() {
+  const d = sd, x = d.excluded.find(e => e.id == $("#s-x").value), y = d.answers.find(e => e.id == $("#s-y").value);
+  const base = d.methods[0].scores, fails = !(base[y.id] > base[x.id]);
+  const card = (e, role, fact) => el("div", {},
+    el("div", {className: "muted", textContent: role}), el("h4", {textContent: e.name}),
+    el("div", {className: "big", textContent: num(base[e.id])}),
+    el("div", {className: "muted", textContent: `score = ${num(e.a)} (fits the condition) × (1 − ${num(e.b)}) (model's belief in the excluding fact)`}),
+    el("span", {className: "tag " + (e.stored ? "stored" : "hidden"), textContent: "condition: " + (e.stored ? "stored" : "hidden")}),
+    el("span", {className: "tag " + fact[0], textContent: "excluding fact: " + fact[1]}));
+  $("#s-duel").replaceChildren(card(x, "Should be LEFT OUT", ["hidden", "true, but hidden"]), card(y, "Should be RETURNED", ["", "false"]));
+  $("#s-verdict").replaceChildren(el("div", {className: "verdict " + (fails ? "r" : "g"),
+    textContent: fails ? `Yes, it fails: the model ranks ${x.name} (wrong) at or above ${y.name} (right).` : `Not on this pair: the model ranks ${y.name} (right) above ${x.name} (wrong). Try another pair.`}));
+  let why = "";
+  if (fails && x.b <= y.b) why = `Why: the link predictor itself has it backwards. It believes the excluding fact less for ${x.name} (${num(x.b)}) than for ${y.name} (${num(y.b)}).`;
+  else if (fails && x.stored && !y.stored) why = `Why: the link predictor has the right order (${num(x.b)} > ${num(y.b)}), but ${x.name} gets full credit for a stored condition (1) while ${y.name}'s condition has to be guessed (${num(y.a)}). This is the failure the paper is about.`;
+  else if (fails) why = `Why: the link predictor has the right order (${num(x.b)} > ${num(y.b)}), but the gap is too small to outweigh the difference in how well the two fit the condition (${num(x.a)} vs ${num(y.a)}).`;
+  const sp = id => d.sparql_returns.includes(id) ? "returns" : "does not return";
+  $("#s-why").textContent = (why ? why + " " : "") + `For comparison, SPARQL ${sp(x.id)} ${x.name} and ${sp(y.id)} ${y.name}.`;
+
+  const t = $("#s-table"); t.replaceChildren();
+  t.append(el("tr", {}, ...["", "This pair", "All pairs of this query", "where SPARQL is wrong (P2a)", "where SPARQL is right (P2b)", "Wrong entities in top 10"].map(h => el("th", {textContent: h}))));
+  const frac = c => c && c.total ? `${c.right} / ${c.total}` : "—";
+  for (const m of d.methods) {
+    const ok = m.scores[y.id] > m.scores[x.id];
+    t.append(el("tr", {},
+      el("td", {textContent: m.name}),
+      el("td", {}, el("span", {className: "rk " + (ok ? "g" : "r"), textContent: ok ? "right" : "wrong", title: `${x.name}: ${num(m.scores[x.id])}\n${y.name}: ${num(m.scores[y.id])}`}),
+        el("div", {className: "muted", textContent: `${num(m.scores[x.id])} vs ${num(m.scores[y.id])}`})),
+      el("td", {textContent: `${m.right} / ${m.total}  (${Math.round(100 * m.right / m.total)}%)`}),
+      el("td", {textContent: frac(m.classes.P2a)}), el("td", {textContent: frac(m.classes.P2b)}),
+      el("td", {textContent: m.top_bad})));
+  }
+  $("#s-checked").textContent = d.checked.length ? "Checked by the person: " + d.checked.map(c => c.name + (c.confirmed ? " (true, now excluded)" : " (not true)")).join(", ") + "." : "Nothing was checked.";
+}
+$("#s-x").onchange = $("#s-y").onchange = storyRender;
+$("#s-lam").oninput = () => $("#s-lam-val").textContent = sLam();
+$("#s-lam").onchange = $("#s-k").onchange = () => { if (sq) storyLoad(sq, true); };
+
+// ---------- run + render
+let seq = 0;
+async function run() {
+  const me = ++seq;
+  $("#err").textContent = "";
+  let path, body;
+  if (tab === "nell") {
+    if ([...atoms, neg].some(a => a.e === null || a.r === null)) { $("#err").textContent = "Pick an entity from the list and a relation for every line."; return; }
+    path = "/api/nell"; body = {pos: atoms.map(a => [a.e, a.r]), neg: [neg.e, neg.r], lam: lam(), uq: $("#uq").checked};
+  } else {
+    path = "/api/custom"; body = {graph: $("#graph").value, pos: catoms, neg: cneg, lam: lam(), mode: $("#mode").value, default: +$("#default").value};
+  }
+  $("#run").disabled = true; $("#status").textContent = "computing…";
+  try {
+    const d = await api(path, body);
+    if (me !== seq) return;
+    last = d; render(d);
+  } catch (ex) {
+    if (me !== seq) return;
+    $("#err").textContent = ex.message; $("#matrix-card").hidden = $("#lists-card").hidden = true;
+  } finally {
+    if (me === seq) { $("#run").disabled = false; $("#status").textContent = ""; }
+  }
+}
+$("#run").onclick = run;
+$("#lam").oninput = () => $("#lam-val").textContent = lam();
+$("#lam").onchange = () => { if (last) run(); };
+
+const num = v => v === 0 ? "0" : (Math.abs(v) < 0.001 ? v.toExponential(1) : v.toFixed(3));
+function render(d) {
+  $("#matrix-card").hidden = $("#lists-card").hidden = false;
+  $("#summary").textContent = `${d.n_answers} true answer${d.n_answers === 1 ? "" : "s"} and ${d.n_excluded} entit${d.n_excluded === 1 ? "y" : "ies"} that should be excluded, out of ${d.n_entities.toLocaleString("en")} entities. Showing up to 15 of each, the ones with hidden facts first.`;
+  const t = $("#matrix"); t.replaceChildren();
+  const head = el("tr", {}, el("th", {textContent: "entity"}));
+  for (const m of d.methods) head.append(el("th", {textContent: m.name, className: m.key === "ecn" ? "ours" : ""}));
+  t.append(head);
+  for (const [label, title] of [["answer", "Should be returned"], ["excluded", "Should be excluded"]]) {
+    const rows = d.watch.filter(w => w.label === label);
+    t.append(el("tr", {className: "sec"}, el("td", {colSpan: d.methods.length + 1, textContent: rows.length ? title : title + ": none for this query"})));
+    for (const w of rows) {
+      const name = el("td", {}, el("div", {textContent: w.name}));
+      w.pos.forEach((p, i) => name.append(el("span", {className: "tag " + p, textContent: `condition${w.pos.length > 1 ? " " + (i + 1) : ""}: ${p}`})));
+      name.append(el("span", {className: "tag " + w.neg, textContent: `excluding fact: ${w.neg === "absent" ? "false" : w.neg}`}));
+      const tr = el("tr", {}, name);
+      for (const m of d.methods) {
+        const c = m.watch[w.id];
+        let chip;
+        if (m.kind === "set") {
+          const ret = c === "returned";
+          chip = el("span", {className: "rk " + (ret === (label === "answer") ? "g" : "r"), textContent: c});
+        } else {
+          const top = c.rank <= 10;
+          chip = el("span", {className: "rk " + (label === "answer" ? (top ? "g" : "n") : (top ? "r" : "n")), textContent: c.rank.toLocaleString("en"),
+            title: `a = ${num(c.a)}\nb = ${num(c.b)}\nfinal score = ${num(c.score)}`});
+        }
+        tr.append(el("td", {className: m.key === "ecn" ? "ours" : ""}, chip));
+      }
+      t.append(tr);
+    }
+  }
+  const cls = {answer: "g", excluded: "r", nomatch: "y"};
+  $("#lists").replaceChildren(...d.methods.map(m => {
+    const ol = el("ol", {}, ...m.top.map((e, i) => el("li", {className: cls[e.label],
+      title: m.kind === "set" ? "" : `a = ${num(e.a)}   b = ${num(e.b)}`},
+      el("span", {textContent: m.kind === "set" ? "•" : i + 1 + "."}), el("span", {textContent: e.name}),
+      el("code", {textContent: m.kind === "set" ? "" : num(e.score)}))));
+    if (!m.top.length) ol.append(el("li", {textContent: "no answers"}));
+    if (m.kind === "set" && m.count > m.top.length) ol.append(el("li", {textContent: `… and ${m.count - m.top.length} more`}));
+    return el("div", {className: "m" + (m.key === "ecn" ? " ours" : "")}, el("h3", {textContent: m.name}), el("p", {textContent: m.note}), ol);
+  }));
+}
+
+// ---------- start
+loadPreset(PRESETS[0]);
+neg = blank(); atoms = [blank()]; drawAtoms();
+api("/api/examples").then(ex => {
+  $("#examples").append(...ex.map(q => el("button", {textContent: q.title, title: q.note, onclick: () => loadExample(q)})),
+    el("button", {textContent: "🎲 random test query", onclick: async () => loadExample(await api("/api/random"))}));
+  atoms = ex[0].pos.map(x => ({...x})); neg = {...ex[0].neg}; drawAtoms();
+  $("#s-examples").append(...ex.map(q => el("button", {textContent: q.title, title: q.note, onclick: () => storyLoad(q)})),
+    el("button", {textContent: "🎲 random test query", onclick: async () => storyLoad(await api("/api/random-testable"))}));
+  storyLoad(ex[0]);
+}).catch(e => $("#s-err").textContent = e.message);
+</script>
+</body>
+</html>
