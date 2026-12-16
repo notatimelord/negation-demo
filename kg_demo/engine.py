@@ -22,11 +22,12 @@ def _assemble_model():
     if out.exists():
         return
     import hashlib
-    parts = sorted((ROOT / "kg_neg" / "model_parts").glob("complex_r400_nell.pt.part*"))
+    found = {p.name: p for p in ROOT.rglob("complex_r400_nell.pt.part*")}  # wherever in the repository they are
+    parts = [found[name] for name in sorted(found)]
     print(f"First run: assembling the model from {len(parts)} parts...", flush=True)
     blob = b"".join(p.read_bytes() for p in parts)
     if hashlib.sha256(blob).hexdigest().upper() != "360130A3DB3E745EDA8E1CD9D92692BE55C712B94A8677B88F6BC2267E27C5CD":
-        raise SystemExit("The model parts are incomplete or damaged. Download the repository again, including kg_neg/model_parts/.")
+        raise SystemExit("The model parts are incomplete or damaged. Download the repository again, including all complex_r400_nell.pt.part files.")
     tmp = out.with_suffix(".tmp")
     tmp.write_bytes(blob)
     tmp.replace(out)
